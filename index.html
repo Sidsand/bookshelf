@@ -63,7 +63,7 @@ input[type=text],input[type=number]{width:100%;padding:10px 12px;border-radius:1
 .seg{display:flex;background:rgba(0,0,0,.07);border-radius:12px;padding:3px;gap:2px}
 .seg button{flex:1;border:0;background:transparent;border-radius:10px;padding:9px 4px;font-size:14px;color:var(--ink)}
 .seg button.on{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);font-weight:600}
-.pick{display:flex;gap:10px}
+.pick{display:flex;gap:8px;flex-wrap:wrap}
 .pick .btn{flex:1;font-size:14px;padding:12px 8px}
 .thumb{margin-top:10px;display:flex;gap:12px;align-items:flex-end}
 .thumb img{max-height:120px;border-radius:6px;box-shadow:0 3px 10px rgba(0,0,0,.3)}
@@ -76,7 +76,7 @@ input[type=text],input[type=number]{width:100%;padding:10px 12px;border-radius:1
 .addrow input{padding:7px 10px;font-size:14px}
 .addrow .btn{padding:7px 12px;font-size:13px}
 .cropbox{position:relative;margin-top:10px;user-select:none;touch-action:none;background:#000;border-radius:10px;overflow:hidden}
-.cropbox img{display:block;width:100%;max-height:340px;object-fit:contain;margin:0 auto}
+.cropbox img{display:block;width:auto;max-width:100%;height:auto;max-height:340px;margin:0 auto}
 .sel{position:absolute;border:2px dashed #ffd24a;box-shadow:0 0 0 999px rgba(0,0,0,.55);pointer-events:none}
 .actions{display:flex;gap:10px;margin-top:18px}
 .actions .btn{flex:1}
@@ -121,7 +121,9 @@ input[type=text],input[type=number]{width:100%;padding:10px 12px;border-radius:1
   <div class="pick">
     <button class="btn ghost" id="pickSpine">📷 Фото корешка</button>
     <button class="btn ghost" id="pickCover">🖼 Фото обложки</button>
+    <button class="btn ghost" id="pickBack">📕 Задняя обложка</button>
   </div>
+  <input type="file" id="fBack" accept="image/*" hidden>
   <input type="file" id="fSpine" accept="image/*" hidden>
   <input type="file" id="fCover" accept="image/*" hidden>
   <p class="hint">Фото необязательны: без них корешок нарисуется сам.</p>
@@ -374,8 +376,9 @@ function demo(){
 /* ---------- размеры: толщина зависит от числа страниц ---------- */
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function spineW(b){
+  // фото корешка: форма как на фото, без растяжения
+  if(b.spine&&b.spineAR) return Math.max(12,Math.round(spineH(b)*b.spineAR));
   if(b.pages>0) return Math.round(clamp(14+b.pages*0.065,16,70));
-  if(b.spineAR&&b.spine) return Math.round(b.h*b.spineAR);
   return 30+hash(b.title)%16;
 }
 function spineH(b){
@@ -495,7 +498,7 @@ function openAdd(b){
 }
 function drawThumbs(){
   const t=$('#thumbs');t.innerHTML='';
-  [['spine','Корешок'],['cover','Обложка']].forEach(([k,n])=>{
+  [['spine','Корешок'],['cover','Обложка'],['back','Задняя']].forEach(([k,n])=>{
     if(!draft[k])return;const i=document.createElement('img');i.src=draft[k];i.title=n;t.append(i)});
 }
 function setSeg(s_,s){document.querySelectorAll(s_+' button').forEach(b=>b.classList.toggle('on',b.dataset.s===s))}
@@ -535,6 +538,11 @@ $('#newGenre').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addCustom('#
 $('#addBtn').onclick=()=>openAdd();
 $('#pickSpine').onclick=()=>$('#fSpine').click();
 $('#pickCover').onclick=()=>$('#fCover').click();
+$('#pickBack').onclick=()=>$('#fBack').click();
+$('#fBack').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const i=await readImg(f);draft.back=toData(i,0,0,i.naturalWidth,i.naturalHeight,460).url;drawThumbs();
+};
 $('#statusSeg').onclick=e=>{const s=e.target.dataset.s;if(s){draft.status=s;setSeg('#statusSeg',s)}};
 $('#fCover').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -579,7 +587,7 @@ $('#saveBtn').onclick=()=>{
   let b;
   if(editing){b=editing;Object.assign(b,draft)}
   else{b=mk(title,draft.author,{status:draft.status,pages:draft.pages,type:draft.type,genres:draft.genres,
-        spine:draft.spine,spineAR:draft.spineAR,cover:draft.cover});books.push(b)}
+        spine:draft.spine,spineAR:draft.spineAR,cover:draft.cover,back:draft.back});books.push(b)}
   saveBook(b);$('#addDlg').close();render();
 };
 
@@ -603,7 +611,7 @@ function openView(id){
   const col=`background:linear-gradient(135deg,${b.color},${shade(b.color,-20)});`;
   const img=u=>`background-image:url(${u});`;
   face(BW,BH,`translateZ(${BD/2}px)`,b.cover?img(b.cover):col,!b.cover);
-  face(BW,BH,`rotateY(180deg) translateZ(${BD/2}px)`,col);
+  face(BW,BH,`rotateY(180deg) translateZ(${BD/2}px)`,b.back?img(b.back):col);
   face(BD,BH,`rotateY(-90deg) translateZ(${BW/2}px)`,b.spine?img(b.spine):col);
   face(BD,BH,`rotateY(90deg) translateZ(${BW/2}px)`,'background:repeating-linear-gradient(90deg,#f4ecd8 0 2px,#e2d6b8 2px 3px);');
   face(BW,BD,`rotateX(90deg) translateZ(${BH/2}px)`,'background:#efe5cc;');
