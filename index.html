@@ -267,9 +267,11 @@ input[type=text],input[type=number]{width:100%;padding:10px 12px;border-radius:1
   <div class="tags" id="genreTags"></div>
   <div class="addrow"><input type="text" id="newGenre" placeholder="Свой жанр…"><button class="btn ghost" id="addGenre">+</button></div>
 
+  <div id="statusWrap">
   <label class="f">Статус</label>
   <div class="seg" id="statusSeg">
     <button data-s="planned" class="on"></button><button data-s="reading"></button><button data-s="done"></button>
+  </div>
   </div>
   <div class="actions"><button class="btn" id="saveBtn">Добавить</button></div>
 </div></dialog>
@@ -285,8 +287,8 @@ input[type=text],input[type=number]{width:100%;padding:10px 12px;border-radius:1
     <div class="tags" id="vGenres"></div>
     <label class="f">Оценка</label>
     <div class="rate10" id="vRate"></div>
-    <label class="f">Статус</label>
-    <div class="seg" id="vSeg"><button data-s="planned"></button><button data-s="reading"></button><button data-s="done"></button></div>
+    <div id="vStatusWrap"><label class="f">Статус</label>
+    <div class="seg" id="vSeg"><button data-s="planned"></button><button data-s="reading"></button><button data-s="done"></button></div></div>
     <div class="actions">
       <button class="btn ghost" id="editBtn">Изменить</button>
       <button class="btn danger" id="delBtn">Убрать</button>
@@ -558,7 +560,7 @@ function matches(b){
 function drawFilters(){
   const f=$('#filtChips');f.innerHTML='';
   const list=items(),st=stLabel();
-  [['all','Все']].concat(Object.entries(st)).forEach(([k,v])=>{
+  if(section!=='game')[['all','Все']].concat(Object.entries(st)).forEach(([k,v])=>{
     const n=k==='all'?list.length:list.filter(b=>b.status===k).length;
     const c=document.createElement('button');c.className='chip'+(fStatus===k?' on':'');
     c.textContent=v+' · '+n;c.onclick=()=>{fStatus=k;render()};f.append(c);
@@ -736,7 +738,7 @@ function spineEl(b){
     const ai=document.createElement('i');ai.textContent=b.author||'';
     t.append(bt,ai);e.append(t);
   }
-  if(b.status!=='planned'){const m=document.createElement('div');m.className='mark '+b.status;e.append(m)}
+  if(!game&&b.status!=='planned'){const m=document.createElement('div');m.className='mark '+b.status;e.append(m)}
   e.onclick=()=>{if(editMode||justDragged)return;openView(b.id)};
   e.onpointerdown=ev=>{
     if(ev.button>0)return;
@@ -930,6 +932,7 @@ function openAdd(b){
   $('#players').value=draft.players||'';$('#ptime').value=draft.time||'';fillDims();
   $('#rating').value=draft.rating||0;showRating();
   $('#photoHint').textContent=g?'Шесть граней коробки: чем больше фото, тем реальнее 3D-модель. Без фото грань нарисуется сама.':'Фото необязательны: без них корешок нарисуется сам.';
+  $('#statusWrap').hidden=g;
   setSegLabels('#statusSeg',draft.kind);setSeg('#statusSeg',draft.status);
   $('#cropWrap').hidden=true;crop=null;drawPhotoBtns();drawThumbs();drawTags();
   $('#addDlg').showModal();
@@ -1196,6 +1199,7 @@ function openView(id){
     ?[b.type,b.players?b.players+' игроков':'',b.time?b.time+' мин':''].filter(Boolean)
     :[b.type,b.pages?b.pages+' стр.':'']).filter(Boolean).join(' · ');
   const gt=$('#vGenres');gt.innerHTML='';(b.genres||[]).forEach(x=>gt.append(tag(x,false,()=>{})));
+  $('#vStatusWrap').hidden=g;
   setSegLabels('#vSeg',kindOf(b));setSeg('#vSeg',b.status);
   drawRate(b);
   // модель
