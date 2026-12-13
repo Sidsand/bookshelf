@@ -290,6 +290,7 @@ input[type=text],input[type=number]{width:100%;padding:10px 12px;border-radius:1
     <div id="vStatusWrap"><label class="f">Статус</label>
     <div class="seg" id="vSeg"><button data-s="planned"></button><button data-s="reading"></button><button data-s="done"></button></div></div>
     <div class="actions">
+      <button class="btn ghost" id="rotateBtn" hidden>⟳ Повернуть</button>
       <button class="btn ghost" id="editBtn">Изменить</button>
       <button class="btn danger" id="delBtn">Убрать</button>
     </div>
@@ -525,7 +526,7 @@ function items(){return sortBooks(books).filter(b=>kindOf(b)===section)}
 
 /* ---------- размеры ---------- */
 const clampedDim = b => { const d=b.dim||{w:30,h:30,d:7}; return {w:+d.w||30,h:+d.h||30,d:+d.d||7} };
-const isHor=b=>true; // все настолки лежат горизонтально корешком наружу
+const isHor=b=>b.orient!=='v'; // по умолчанию коробка лежит горизонтально, «v» — стоит вертикально
 function gameGeom(b){
   const d=clampedDim(b),hor=isHor(b);
   return hor?{hor:true,w:Math.max(30,d.h*GS),h:Math.max(14,d.d*GS)}:{hor:false,w:Math.max(14,d.d*GS),h:Math.max(30,d.h*GS)};
@@ -1200,6 +1201,7 @@ function openView(id){
     :[b.type,b.pages?b.pages+' стр.':'']).filter(Boolean).join(' · ');
   const gt=$('#vGenres');gt.innerHTML='';(b.genres||[]).forEach(x=>gt.append(tag(x,false,()=>{})));
   $('#vStatusWrap').hidden=g;
+  $('#rotateBtn').hidden=!g;
   setSegLabels('#vSeg',kindOf(b));setSeg('#vSeg',b.status);
   drawRate(b);
   // модель
@@ -1261,6 +1263,28 @@ function applyRot(){$('#box').style.transform=`rotateX(${rx}deg) rotateY(${ry}de
 $('#vSeg').onclick=e=>{
   const s=e.target.dataset.s;if(!s)return;
   const b=books.find(x=>x.id===curId);b.status=s;setSeg('#vSeg',s);saveBook(b);render();
+};
+$('#rotateBtn').onclick=()=>{
+  // поворот одной коробки на 90°: лёжа <-> стоя; если в своей ячейке не помещается, остаётся как была
+  const b=books.find(x=>x.id===curId);if(!b||!lastLay)return;
+  const btn=$('#rotateBtn'),before=new Map();
+  items().forEach(x=>{before.set(x.id,x.cell);x.cell=lastLay.cellOf.get(x.id)}); // закрепляем ячейки, чтобы соседи не переезжали
+  const old=b.orient;b.orient=isHor(b)?'v':'h';
+  const list=items(),home=lastLay.cellOf.get(b.id);
+  let ok=false;
+  for(let c=home;c<home+30&&!ok;c++){ // пробуем свою ячейку, затем следующие, пока коробка не встанет и соседи не сдвинутся
+    b.cell=c;
+    const L=layoutGames(list,lastLay.Wc,lastLay.Hc);
+    if(L.cellOf.get(b.id)===c&&list.every(x=>x===b||L.cellOf.get(x.id)===lastLay.cellOf.get(x.id)))ok=true;
+  }
+  if(!ok)b.cell=home;
+  if(!ok){
+    b.orient=old;
+    const o=btn.textContent;btn.textContent='Некуда поставить';setTimeout(()=>btn.textContent=o,1800);
+  }
+  list.filter(x=>before.get(x.id)!==x.cell||(x===b&&ok)).forEach(saveBook);
+  if(store.mode!=='cloud')persistAll();
+  render();
 };
 $('#editBtn').onclick=()=>{$('#viewDlg').close();openAdd(books.find(b=>b.id===curId))};
 let delArm=false;
